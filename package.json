@@ -1,0 +1,29 @@
+{
+  "name": "myplatform-monorepo",
+  "private": true,
+  "workspaces": [
+    "auth-service",
+    "dashboard-service",
+    "store-service",
+    "shared",
+    "main-app",
+    "dashboard-app",
+    "store-app"
+  ],
+  "scripts": {
+    "install:all": "npm install",
+    "kill:ports": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kill-ports.ps1",
+    "dev:auth": "npm --workspace auth-service run dev",
+    "dev:dashboard-service": "npm --workspace dashboard-service run dev",
+    "dev:store-service": "npm --workspace store-service run dev",
+    "dev:main-app": "npm --workspace main-app run dev",
+    "dev:dashboard-app": "npm --workspace dashboard-app run dev",
+    "dev:store-app": "npm --workspace store-app run dev",
+    "dev": "concurrently -n auth,dash-svc,store-svc,main,dash,store -c magenta,cyan,blue,green,yellow,white \"npm run dev:auth\" \"npm run dev:dashboard-service\" \"npm run dev:store-service\" \"npm run dev:main-app\" \"npm run dev:dashboard-app\" \"npm run dev:store-app\"",
+    "seed": "npm --workspace auth-service run seed && npm --workspace store-service run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
+
