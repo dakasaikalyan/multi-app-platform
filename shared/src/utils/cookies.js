@@ -25,11 +25,10 @@ function getAuthCookieOptions({ hostname } = {}) {
     httpOnly: true,
     domain: resolveCookieDomain(hostname),
     sameSite: "lax",
-    secure: false,
+    secure: process.env.NODE_ENV === "production",
     path: "/"
   };
 }
-
 function clearAuthCookieOptions({ hostname } = {}) {
   return {
     ...getAuthCookieOptions({ hostname }),

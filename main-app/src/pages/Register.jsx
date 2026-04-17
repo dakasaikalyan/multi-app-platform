@@ -1,7 +1,12 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
+import { API_CONFIG, APP_CONFIG } from "../../../shared/frontend/config.js";
+import { createApiClient } from "../../../shared/frontend/apiClient.js";
+import { AppShell, Button, Card, ErrorState, Input } from "../../../shared/frontend/ui.jsx";
 
-export default function Register({ authApi }) {
+const authClient = createApiClient(API_CONFIG.auth);
+
+export default function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [err, setErr] = useState("");
@@ -12,16 +17,7 @@ export default function Register({ authApi }) {
     setErr("");
     setBusy(true);
     try {
-      const r = await fetch(`${authApi}/register`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form)
-      });
-      if (!r.ok) {
-        const data = await r.json().catch(() => ({}));
-        throw new Error(data.message || "Register failed");
-      }
+      await authClient.post("/register", form);
       navigate("/login");
     } catch (e2) {
       setErr(e2.message || "Register failed");
@@ -31,31 +27,23 @@ export default function Register({ authApi }) {
   }
 
   return (
-    <div className="container">
-      <div className="shell">
-        <div className="header">
-          <div className="brand">
-            <div className="logo" aria-hidden="true" />
-            <div className="brandTitle">
-              <b>MyPlatform</b>
-              <span>Create an account</span>
-            </div>
-          </div>
-          <div className="row">
-            <Link className="btn secondary" to="/">
-              Home
-            </Link>
-          </div>
-        </div>
-
-        <div className="content">
-          <h1 className="title">Register</h1>
-          <p className="subtitle">Create a user, then login to get an SSO cookie.</p>
-
-          <form className="card" onSubmit={onSubmit}>
+    <AppShell
+      appName="Main App"
+      appTagline="Create an account"
+      navItems={[
+        { label: "Home", href: APP_CONFIG.main },
+        { label: "Dashboard", href: APP_CONFIG.dashboard },
+        { label: "Store", href: APP_CONFIG.store }
+      ]}
+      breadcrumbs={[{ label: "Main", to: "/" }, { label: "Register" }]}
+    >
+      <Card>
+        <h1 style={{ marginTop: 0 }}>Register</h1>
+        <p>Create a user, then login to get an SSO cookie.</p>
+        <form onSubmit={onSubmit} style={{ display: "grid", gap: 12 }}>
             <label>
               Name
-              <input
+              <Input
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Jane Doe"
@@ -63,7 +51,7 @@ export default function Register({ authApi }) {
             </label>
             <label>
               Email
-              <input
+              <Input
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
                 placeholder="you@example.com"
@@ -71,25 +59,23 @@ export default function Register({ authApi }) {
             </label>
             <label>
               Password
-              <input
+              <Input
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
                 placeholder="At least 6 characters"
               />
             </label>
-            {err ? <p className="error">{err}</p> : null}
-            <button className="btn primary" disabled={busy}>
-              {busy ? "Creating…" : "Create account"}
-            </button>
+            {err ? <ErrorState message={err} /> : null}
+            <Button variant="primary" disabled={busy}>
+              {busy ? "Creating..." : "Create account"}
+            </Button>
           </form>
-
-          <p className="muted" style={{ marginTop: 12 }}>
-            Already have an account? <Link to="/login">Login</Link>
-          </p>
-        </div>
-      </div>
-    </div>
+        <p>
+          Already have an account? <Link to="/login">Login</Link>
+        </p>
+      </Card>
+    </AppShell>
   );
 }
 

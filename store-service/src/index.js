@@ -14,14 +14,10 @@ app.use(morgan("dev"));
 app.use(express.json());
 app.use(cookieParser());
 
-const allowedOrigins = [
-  "http://app.myplatform.local:3000",
-  "http://dashboard.myplatform.local:3001",
-  "http://store.myplatform.local:3002",
-  "http://localhost:3000",
-  "http://localhost:3001",
-  "http://localhost:3002"
-];
+const allowedOrigins = (process.env.FRONTEND_ORIGINS || "http://localhost:3000,http://localhost:3001,http://localhost:3002")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 app.use(
   cors({

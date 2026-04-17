@@ -1,30 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { API_CONFIG, APP_CONFIG } from "../../../shared/frontend/config.js";
+import { createApiClient } from "../../../shared/frontend/apiClient.js";
+import { AppShell, Button, Card, EmptyState, ErrorState, LoadingState } from "../../../shared/frontend/ui.jsx";
 
-import { computeUrls } from "../../../shared/frontend/urls.js";
-
-const urls = computeUrls();
-const STORE_API = import.meta.env.VITE_STORE_API || urls.storeApi;
-const AUTH_API = import.meta.env.VITE_AUTH_API || urls.authApi;
-const LOGIN_URL = import.meta.env.VITE_LOGIN_URL || urls.loginUrl;
+const loginRedirect = () => {
+  window.location.href = APP_CONFIG.loginUrl;
+};
+const storeClient = createApiClient(API_CONFIG.store, { onUnauthorized: loginRedirect });
+const authClient = createApiClient(API_CONFIG.auth);
 
 export default function ProductList() {
   const [state, setState] = useState({ loading: true, products: [], err: "" });
 
-  useEffect(() => {
+  function loadProducts() {
     let cancelled = false;
-    fetch(`${STORE_API}/products`, { credentials: "include" })
-      .then(async (r) => {
-        if (r.status === 401) {
-          window.location.href = LOGIN_URL;
-          return null;
-        }
-        if (!r.ok) throw new Error("Failed to load products");
-        return r.json();
-      })
+    storeClient
+      .get("/products")
       .then((data) => {
-        if (!data || cancelled) return;
-        setState({ loading: false, products: data.products || [], err: "" });
+        if (!cancelled) setState({ loading: false, products: data.products || [], err: "" });
       })
       .catch((e) => {
         if (!cancelled) setState({ loading: false, products: [], err: e.message || "Error" });
@@ -32,55 +26,51 @@ export default function ProductList() {
     return () => {
       cancelled = true;
     };
+  }
+
+  useEffect(() => {
+    return loadProducts();
   }, []);
 
   async function onLogout() {
-    await fetch(`${AUTH_API}/logout`, { method: "POST", credentials: "include" });
-    window.location.href = LOGIN_URL;
+    await authClient.post("/logout", {});
+    loginRedirect();
   }
 
   return (
-    <div className="container">
-      <div className="shell">
-        <div className="topbar">
-          <div>
-            <h1 style={{ margin: 0, color: "rgba(255,255,255,0.95)" }}>Store</h1>
-            <div style={{ color: "rgba(255,255,255,0.70)", marginTop: 6 }}>Protected app (cookie SSO)</div>
-          </div>
-          <div className="row">
-            <a className="btn secondary" href={urls.mainAppOrigin}>
-              Main App
-            </a>
-            <a className="btn secondary" href={urls.dashboardAppOrigin}>
-              Dashboard
-            </a>
-            <button className="btn primary" onClick={onLogout}>
-              Logout
-            </button>
-          </div>
-        </div>
-
-        {state.loading ? <p className="error" style={{ color: "rgba(255,255,255,0.70)" }}>Loading…</p> : null}
-        {state.err ? <p className="error">{state.err}</p> : null}
-
-        <div className="list">
-          {state.products.map((p) => (
-            <div key={p._id} className="card">
-              <div className="titleRow">
-                <div>
-                  <div className="title">{p.name}</div>
-                  <div className="muted">${p.price}</div>
-                </div>
-                <Link className="btn secondary" to={`/products/${p._id}`}>
-                  View
-                </Link>
-              </div>
-              <div className="muted">{p.description}</div>
-            </div>
-          ))}
-        </div>
+    <AppShell
+      appName="Store"
+      appTagline="Protected app (cookie SSO)"
+      navItems={[
+        { label: "Products", to: "/", end: true },
+        { label: "Main App", href: APP_CONFIG.main },
+        { label: "Dashboard", href: APP_CONFIG.dashboard }
+      ]}
+      breadcrumbs={[{ label: "Store" }, { label: "Products" }]}
+    >
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <Button variant="primary" onClick={onLogout}>
+          Logout
+        </Button>
       </div>
-    </div>
+      {state.loading ? <LoadingState label="Loading products..." /> : null}
+      {!state.loading && state.err ? <ErrorState message={state.err} actionLabel="Retry" onAction={loadProducts} /> : null}
+      {!state.loading && !state.err && !state.products.length ? <EmptyState title="No products" body="Product catalog is currently empty." /> : null}
+      {state.products.map((p) => (
+        <Card key={p._id}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+            <div>
+              <div style={{ fontWeight: 700 }}>{p.name}</div>
+              <div>${p.price}</div>
+            </div>
+            <Link className="btn secondary" to={`/products/${p._id}`}>
+              View
+            </Link>
+          </div>
+          <p style={{ marginBottom: 0 }}>{p.description}</p>
+        </Card>
+      ))}
+    </AppShell>
   );
 }
 

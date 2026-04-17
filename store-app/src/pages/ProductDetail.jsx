@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { API_CONFIG, APP_CONFIG } from "../../../shared/frontend/config.js";
+import { createApiClient } from "../../../shared/frontend/apiClient.js";
+import { AppShell, Button, Card, ErrorState, LoadingState } from "../../../shared/frontend/ui.jsx";
 
-import { computeUrls } from "../../../shared/frontend/urls.js";
-
-const urls = computeUrls();
-const STORE_API = import.meta.env.VITE_STORE_API || urls.storeApi;
-const AUTH_API = import.meta.env.VITE_AUTH_API || urls.authApi;
-const LOGIN_URL = import.meta.env.VITE_LOGIN_URL || urls.loginUrl;
+const loginRedirect = () => {
+  window.location.href = APP_CONFIG.loginUrl;
+};
+const storeClient = createApiClient(API_CONFIG.store, { onUnauthorized: loginRedirect });
+const authClient = createApiClient(API_CONFIG.auth);
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -14,21 +16,12 @@ export default function ProductDetail() {
   const [msg, setMsg] = useState("");
   const item = useMemo(() => ({ productId: id, qty: 1 }), [id]);
 
-  useEffect(() => {
+  function loadProduct() {
     let cancelled = false;
-    fetch(`${STORE_API}/products/${id}`, { credentials: "include" })
-      .then(async (r) => {
-        if (r.status === 401) {
-          window.location.href = LOGIN_URL;
-          return null;
-        }
-        const data = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(data.message || "Failed to load product");
-        return data;
-      })
+    storeClient
+      .get(`/products/${id}`)
       .then((data) => {
-        if (!data || cancelled) return;
-        setState({ loading: false, product: data.product, err: "" });
+        if (!cancelled) setState({ loading: false, product: data.product, err: "" });
       })
       .catch((e) => {
         if (!cancelled) setState({ loading: false, product: null, err: e.message || "Error" });
@@ -36,74 +29,67 @@ export default function ProductDetail() {
     return () => {
       cancelled = true;
     };
+  }
+
+  useEffect(() => {
+    return loadProduct();
   }, [id]);
 
   async function onAddToCart() {
     setMsg("");
-    const r = await fetch(`${STORE_API}/cart`, {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: [item] })
-    });
-    if (r.status === 401) {
-      window.location.href = LOGIN_URL;
-      return;
+    try {
+      await storeClient.post("/cart", { items: [item] });
+      setMsg("Added to cart (mock).");
+    } catch (err) {
+      setMsg(err.message || "Failed to add to cart");
     }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      setMsg(data.message || "Failed to add to cart");
-      return;
-    }
-    setMsg("Added to cart (mock).");
   }
 
   async function onLogout() {
-    await fetch(`${AUTH_API}/logout`, { method: "POST", credentials: "include" });
-    window.location.href = LOGIN_URL;
+    await authClient.post("/logout", {});
+    loginRedirect();
   }
 
   return (
-    <div className="container">
-      <div className="shell">
-        <div className="topbar">
-          <div>
-            <h1 style={{ margin: 0, color: "rgba(255,255,255,0.95)" }}>Product</h1>
-            <div style={{ color: "rgba(255,255,255,0.70)", marginTop: 6 }}>Details & mock cart</div>
-          </div>
-          <div className="row">
-            <Link className="btn secondary" to="/">
-              Back
-            </Link>
-            <a className="btn secondary" href={urls.dashboardAppOrigin}>
-              Dashboard
-            </a>
-            <button className="btn primary" onClick={onLogout}>
-              Logout
-            </button>
-          </div>
-        </div>
-
-        {state.loading ? <p className="error" style={{ color: "rgba(255,255,255,0.70)" }}>Loading…</p> : null}
-        {state.err ? <p className="error">{state.err}</p> : null}
-
-        {state.product ? (
-          <div className="list">
-            <div className="card">
-              <div className="title">{state.product.name}</div>
-              <div className="muted">${state.product.price}</div>
-              <p className="desc">{state.product.description}</p>
-              <div className="row">
-                <button className="btn primary" onClick={onAddToCart}>
-                  Add to cart
-                </button>
-                {msg ? <span className="muted">{msg}</span> : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
+    <AppShell
+      appName="Store"
+      appTagline="Product details and mock cart"
+      navItems={[
+        { label: "Products", to: "/" },
+        { label: "Main App", href: APP_CONFIG.main },
+        { label: "Dashboard", href: APP_CONFIG.dashboard }
+      ]}
+      breadcrumbs={[
+        { label: "Store", to: "/" },
+        { label: "Product" }
+      ]}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+        <Link className="btn secondary" to="/">
+          Back to products
+        </Link>
+        <Button variant="primary" onClick={onLogout}>
+          Logout
+        </Button>
       </div>
-    </div>
+
+      {state.loading ? <LoadingState label="Loading product details..." /> : null}
+      {!state.loading && state.err ? <ErrorState message={state.err} actionLabel="Retry" onAction={loadProduct} /> : null}
+
+      {state.product ? (
+        <Card>
+          <h2 style={{ marginTop: 0 }}>{state.product.name}</h2>
+          <p>${state.product.price}</p>
+          <p>{state.product.description}</p>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Button variant="primary" onClick={onAddToCart}>
+              Add to cart
+            </Button>
+            {msg ? <span>{msg}</span> : null}
+          </div>
+        </Card>
+      ) : null}
+    </AppShell>
   );
 }
 

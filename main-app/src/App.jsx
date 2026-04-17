@@ -1,105 +1,84 @@
-import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import Login from "./pages/Login.jsx";
 import Register from "./pages/Register.jsx";
+import { API_CONFIG, APP_CONFIG } from "../../shared/frontend/config.js";
+import { createApiClient } from "../../shared/frontend/apiClient.js";
+import { AppShell, Button, Card, EmptyState, ErrorState, LoadingState } from "../../shared/frontend/ui.jsx";
 
-import { computeUrls } from "../../shared/frontend/urls.js";
-
-const urls = computeUrls();
-const AUTH_API = import.meta.env.VITE_AUTH_API || urls.authApi;
+const authClient = createApiClient(API_CONFIG.auth);
+const appLinks = [
+  { label: "Main", href: APP_CONFIG.main },
+  { label: "Dashboard", href: APP_CONFIG.dashboard },
+  { label: "Store", href: APP_CONFIG.store }
+];
 
 function Home() {
   const navigate = useNavigate();
-  const [me, setMe] = useState({ loading: true, user: null });
+  const location = useLocation();
+  const [me, setMe] = useState({ loading: true, user: null, err: "" });
 
-  useEffect(() => {
+  function loadSession() {
     let cancelled = false;
-    fetch(`${AUTH_API}/me`, { credentials: "include" })
-      .then(async (r) => {
-        if (!r.ok) throw new Error("unauthorized");
-        return r.json();
-      })
+    authClient
+      .get("/me")
       .then((data) => {
-        if (!cancelled) setMe({ loading: false, user: data.user });
+        if (!cancelled) setMe({ loading: false, user: data.user, err: "" });
       })
-      .catch(() => {
-        if (!cancelled) setMe({ loading: false, user: null });
+      .catch((err) => {
+        if (!cancelled) setMe({ loading: false, user: null, err: err.message || "Could not check session" });
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }
+
+  useEffect(() => loadSession(), []);
 
   async function onLogout() {
-    await fetch(`${AUTH_API}/logout`, { method: "POST", credentials: "include" });
+    await authClient.post("/logout", {});
     navigate("/login");
   }
 
+  const breadcrumbs = [{ label: "Main" }, { label: location.pathname === "/" ? "Home" : "Page" }];
+
   return (
-    <div className="container">
-      <div className="shell">
-        <div className="header">
-          <div className="brand">
-            <div className="logo" aria-hidden="true" />
-            <div className="brandTitle">
-              <b>MyPlatform</b>
-              <span>Multi-app SSO demo</span>
-            </div>
-          </div>
-          <div className="row">
-            <a className="btn secondary" href={urls.dashboardAppOrigin}>
-              Dashboard
+    <AppShell appName="Main App" appTagline="Authentication and app entrypoint" navItems={appLinks} breadcrumbs={breadcrumbs}>
+      {me.loading ? <LoadingState label="Checking session..." /> : null}
+      {!me.loading && me.err ? <ErrorState message={me.err} actionLabel="Retry" onAction={loadSession} /> : null}
+      {!me.loading && me.user ? (
+        <Card>
+          <h1 style={{ marginTop: 0 }}>Welcome back</h1>
+          <p>
+            Signed in as <strong>{me.user.name}</strong> ({me.user.email})
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <a className="btn secondary" href={APP_CONFIG.dashboard}>
+              Open Dashboard
             </a>
-            <a className="btn secondary" href={urls.storeAppOrigin}>
-              Store
+            <a className="btn secondary" href={APP_CONFIG.store}>
+              Open Store
             </a>
+            <Button onClick={onLogout}>Logout</Button>
           </div>
-        </div>
-
-        <div className="content">
-          <h1 className="title">Welcome</h1>
-          <p className="subtitle">Sign in once, then access apps across subdomains using an HTTP-only cookie.</p>
-
-          {me.loading ? (
-            <p className="muted">Checking session…</p>
-          ) : me.user ? (
+        </Card>
+      ) : null}
+      {!me.loading && !me.user && !me.err ? (
+        <EmptyState
+          title="No active session"
+          body={
             <>
-              <div className="card">
-                <div className="muted">Signed in as</div>
-                <div style={{ color: "rgba(255,255,255,0.95)", fontWeight: 800 }}>
-                  {me.user.name} <span style={{ color: "rgba(255,255,255,0.70)", fontWeight: 600 }}>({me.user.email})</span>
-                </div>
-                <div className="row">
-                  <a className="btn primary" href={urls.dashboardAppOrigin}>
-                    Go to Dashboard
-                  </a>
-                  <a className="btn primary" href={urls.storeAppOrigin}>
-                    Go to Store
-                  </a>
-                  <button className="btn" onClick={onLogout}>
-                    Logout
-                  </button>
-                </div>
-              </div>
+              <Link className="btn primary" to="/login">
+                Login
+              </Link>{" "}
+              <Link className="btn secondary" to="/register">
+                Create account
+              </Link>
             </>
-          ) : (
-            <>
-              <div className="card">
-                <div className="muted">You are not signed in.</div>
-                <div className="row">
-                  <Link className="btn primary" to="/login">
-                    Login
-                  </Link>
-                  <Link className="btn" to="/register">
-                    Create account
-                  </Link>
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+          }
+        />
+      ) : null}
+    </AppShell>
   );
 }
 
@@ -107,8 +86,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Login authApi={AUTH_API} />} />
-      <Route path="/register" element={<Register authApi={AUTH_API} />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
     </Routes>
   );
 }

@@ -1,35 +1,29 @@
+const LOCAL_URLS = {
+  mainAppOrigin: "http://localhost:3000",
+  dashboardAppOrigin: "http://localhost:3001",
+  storeAppOrigin: "http://localhost:3002",
+  authApi: "http://localhost:5000",
+  dashboardApi: "http://localhost:5001",
+  storeApi: "http://localhost:5002"
+};
+
+function withDefaults(value, fallback) {
+  return value && String(value).trim() ? value : fallback;
+}
+
 export function computeUrls() {
-  if (typeof window === "undefined") {
-    return {
-      mainAppOrigin: "http://app.myplatform.local:3000",
-      dashboardAppOrigin: "http://dashboard.myplatform.local:3001",
-      storeAppOrigin: "http://store.myplatform.local:3002",
-      authApi: "http://app.myplatform.local:5000",
-      dashboardApi: "http://dashboard.myplatform.local:5001",
-      storeApi: "http://store.myplatform.local:5002",
-      loginUrl: "http://app.myplatform.local:3000/login"
-    };
-  }
-
-  const host = window.location.hostname.toLowerCase();
-  const isMyPlatform = host === "myplatform.local" || host.endsWith(".myplatform.local");
-
-  const mainHost = isMyPlatform ? "app.myplatform.local" : host;
-  const dashHost = isMyPlatform ? "dashboard.myplatform.local" : host;
-  const storeHost = isMyPlatform ? "store.myplatform.local" : host;
-
-  const mainAppOrigin = `http://${mainHost}:3000`;
-  const dashboardAppOrigin = `http://${dashHost}:3001`;
-  const storeAppOrigin = `http://${storeHost}:3002`;
+  const env = import.meta?.env || {};
+  const mainAppOrigin = withDefaults(env.VITE_APP_MAIN, LOCAL_URLS.mainAppOrigin);
+  const dashboardAppOrigin = withDefaults(env.VITE_APP_DASHBOARD, LOCAL_URLS.dashboardAppOrigin);
+  const storeAppOrigin = withDefaults(env.VITE_APP_STORE, LOCAL_URLS.storeAppOrigin);
 
   return {
     mainAppOrigin,
     dashboardAppOrigin,
     storeAppOrigin,
-    authApi: `http://${mainHost}:5000`,
-    dashboardApi: `http://${dashHost}:5001`,
-    storeApi: `http://${storeHost}:5002`,
-    loginUrl: `${mainAppOrigin}/login`
+    authApi: withDefaults(env.VITE_API_AUTH, LOCAL_URLS.authApi),
+    dashboardApi: withDefaults(env.VITE_API_DASH, LOCAL_URLS.dashboardApi),
+    storeApi: withDefaults(env.VITE_API_STORE, LOCAL_URLS.storeApi),
+    loginUrl: withDefaults(env.VITE_LOGIN_URL, `${mainAppOrigin}/login`)
   };
 }
-
